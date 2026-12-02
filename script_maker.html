@@ -51,7 +51,7 @@
     "@type": "Person",
     "name": "Yash Mahtani"
   },
-  "softwareVersion": "1.57"
+  "softwareVersion": "1.58"
 }
 </script>
 <script type="application/ld+json">
@@ -1250,7 +1250,7 @@ select.ie-dlg-char{cursor:pointer;padding:4px 8px;background:var(--bg2);border:1
             <span>·</span>
             <a href="docs/support.html">Support</a>
           </div>
-          <div class="setup-footer-meta">v1.57 · December 2026 · <!--email_off--><a href="mailto:thescriptwriterapp@gmail.com">Report a bug</a><!--/email_off--> · &copy; 2026 Yash Mahtani</div>
+          <div class="setup-footer-meta">v1.58 · December 2026 · <!--email_off--><a href="mailto:thescriptwriterapp@gmail.com">Report a bug</a><!--/email_off--> · &copy; 2026 Yash Mahtani</div>
         </div>
       </div>
       <div id="script-content"></div>
@@ -1443,7 +1443,7 @@ select.ie-dlg-char{cursor:pointer;padding:4px 8px;background:var(--bg2);border:1
         <!--email_off--><a href="mailto:thescriptwriterapp@gmail.com" style="display:inline-block;margin-top:8px;font-size:12px;color:var(--accent,#378ADD);text-decoration:none;font-family:var(--sans);">thescriptwriterapp@gmail.com</a><!--/email_off-->
       </div>
       <div class="setting-row" style="margin-top:12px;">
-        <div class="setting-desc" style="font-size:11px;color:var(--tx3);">The Scriptwriter v1.57 · December 2026</div>
+        <div class="setting-desc" style="font-size:11px;color:var(--tx3);">The Scriptwriter v1.58 · December 2026</div>
       </div>
     </div>
 
@@ -1780,7 +1780,7 @@ async function writeToFileHandle(json){
   if(!fileHandle)return;
   try{const w=await fileHandle.createWritable();await w.write(json);await w.close();}catch(e){console.warn('File write failed:',e);setFileHandle(null);updateSaveIndicator();}
 }
-function autoSave(){if(!S.title){updateSaveIndicator();return;}lsSaveScript();lastSavedJSON=stateJSON();if(fileHandle&&autosaveEnabled)writeToFileHandle(lastSavedJSON);updateSaveIndicator();computeRevisionChanges();}
+function autoSave(){if(!S.title){updateSaveIndicator();return;}lsSaveScript();maybeNudgeBrowserCopy();lastSavedJSON=stateJSON();if(fileHandle&&autosaveEnabled)writeToFileHandle(lastSavedJSON);updateSaveIndicator();computeRevisionChanges();}
 function updateProductionNotes(v){S.productionNotes=v;autoSave();}
 function updateCopyrightText(v){S.copyrightText=v;autoSave();}
 function defaultCopyrightText(){
@@ -2165,18 +2165,36 @@ function showNewTitleInput(){$('setup-cards').style.display='none';$('new-title-
 function hideNewTitleInput(){$('new-title-wrap').style.display='none';$('setup-cards').style.display='flex';}
 /* beforeunload guard removed — all changes auto-save to localStorage */
 function startScript(){const t=$('setup-input').value.trim();if(!t)return;if(lsBackupScript('')===false){alert('The stored script could not be backed up (browser storage is full). Resume it and download a copy first.');return;}setFileHandle(null);const a=($('setup-author-input')||{}).value||'';S.title=t;S.author=a.trim();$('setup-input').value='';$('setup-author-input')&&($('setup-author-input').value='');showEditor(t);lsSaveScript();openActModal(true);if(window.showSaveFilePicker)setTimeout(showSaveNudge,800);}
+/* Save nudge. Chromium (File System Access API): offer to link a file on disk,
+   once per device. Everything else (Safari, iOS, Firefox): the browser copy is
+   the only copy, so once a script has a few lines, offer to save a copy via the
+   download/share path (on iPhone that is the Files app: iCloud Drive, Google
+   Drive, OneDrive, Dropbox). Session-only dismissal; re-offered every 60 lines. */
+function hasDiskSave(){return 'showSaveFilePicker' in window;}
+let saveNudgeShownAt=0,saveNudgeSessionDismissed=false;
+function countScriptLines(){let n=0;(S.acts||[]).forEach(a=>(a.scenes||[]).forEach(s=>{n+=(s.lines||[]).length;}));return n;}
+function maybeNudgeBrowserCopy(){
+  if(hasDiskSave()||!S.title||fileHandle||saveNudgeSessionDismissed||$('save-nudge'))return;
+  const n=countScriptLines();
+  if(n>=8&&(saveNudgeShownAt===0||n-saveNudgeShownAt>=60)){saveNudgeShownAt=n;showSaveNudge();}
+}
 function showSaveNudge(){
-  try{if(localStorage.getItem('tw_save_nudge_dismissed'))return;}catch(e){}
+  if($('save-nudge'))return;
+  if(hasDiskSave()){try{if(localStorage.getItem('tw_save_nudge_dismissed'))return;}catch(e){}}
+  else if(saveNudgeSessionDismissed)return;
   const n=document.createElement('div');n.id='save-nudge';
-  n.innerHTML=`<div class="sn-icon">💾</div><div class="sn-text"><strong>Save to a file on disk?</strong><br>Your script is safe in the browser, but you can also save it as a file you can see and manage yourself.</div><div class="sn-btns"><button class="sn-yes" onclick="acceptSaveNudge()">Choose a location</button><button class="sn-no" onclick="dismissSaveNudge()">Later</button></div>`;
+  n.innerHTML=hasDiskSave()?`<div class="sn-icon">💾</div><div class="sn-text"><strong>Save to a file on disk?</strong><br>Your script is safe in the browser, but you can also save it as a file you can see and manage yourself.</div><div class="sn-btns"><button class="sn-yes" onclick="acceptSaveNudge()">Choose a location</button><button class="sn-no" onclick="dismissSaveNudge()">Later</button></div>`:`<div class="sn-icon">💾</div><div class="sn-text"><strong>Keep a copy outside this browser?</strong><br>Your script is saved in this browser only. Save a copy to Files, iCloud Drive or a cloud folder so it survives a cleared browser or a lost phone.</div><div class="sn-btns"><button class="sn-yes" onclick="acceptSaveNudgeCopy()">Save a copy</button><button class="sn-no" onclick="dismissSaveNudge()">Later</button></div>`;
   document.body.appendChild(n);requestAnimationFrame(()=>n.classList.add('visible'));
 }
+function hideSaveNudge(){const n=$('save-nudge');if(n){n.classList.remove('visible');setTimeout(()=>n.remove(),300);}}
+/* Saving a copy hides the reminder but does not silence it: it returns after another 60 lines. */
+function acceptSaveNudgeCopy(){hideSaveNudge();menuDownloadCopy();}
 async function acceptSaveNudge(){
   dismissSaveNudge();
   try{const h=await showSaveFilePicker({suggestedName:'raw_script_'+S.title.toLowerCase().replace(/ /g,'_')+'.json',types:[{description:'JSON',accept:{'application/json':['.json']}}]});setFileHandle(h);
   hasFilename=true;lastSavedJSON=stateJSON();await writeToFileHandle(lastSavedJSON);updateSaveIndicator();}catch(e){if(e.name!=='AbortError')console.warn(e);}
 }
-function dismissSaveNudge(){try{localStorage.setItem('tw_save_nudge_dismissed','1');}catch(e){}const n=$('save-nudge');if(n){n.classList.remove('visible');setTimeout(()=>n.remove(),300);}}
+function dismissSaveNudge(){if(hasDiskSave()){try{localStorage.setItem('tw_save_nudge_dismissed','1');}catch(e){}}else saveNudgeSessionDismissed=true;hideSaveNudge();}
 $('setup-input').addEventListener('keydown',e=>{if(e.key==='Enter')$('setup-author-input').focus();});
 $('setup-author-input').addEventListener('keydown',e=>{if(e.key==='Enter')startScript();});
 
