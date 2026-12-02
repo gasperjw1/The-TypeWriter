@@ -78,6 +78,7 @@ No lightweight stage play editor does these. Building them would set The Scriptw
 - [x] **Character presence heatmap** — Outline section, one dot per character per scene, click to jump. *(Session 19)*
 - [x] **Export credit line** — Optional one-line credit at the end of PDFs and rehearsal sides, Settings → Export. *(Session 20)*
 - [x] **Stage play template + formatting guide** — docs/templates/ (.docx, .fountain) and blog post with HowTo schema; "Open in The Scriptwriter" via the protocol route. *(Session 20)*
+- [x] **Data-loss fix: non-destructive home, New-script confirm, recovery slot** — `goHome()` keeps the stored script; `menuNew()` confirms with a download option; `tw_script_backup` holds the replaced script and the start screen offers "Recover previous script". *(Session 23, v1.57)*
 - [x] **Fountain cue round-trip fix** — Inline `[[Name enters]]` notes on transition lines now import as cues. *(Session 20)*
 - [x] **Version history** — Revision history modal with per-snapshot change counts and View (read-only in the View tab), Compare (diff grouped by act/scene) and Revert (snapshot-first, undoable) buttons. *(Session 22)*
 

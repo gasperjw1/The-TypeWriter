@@ -588,6 +588,7 @@ pushUndo() → autoSave() → render()</code></pre>
     <tr><td><code>lineAlign</code>, <code>dlgFormat</code>, <code>viewSubMode</code></td><td><code>tw_settings</code></td><td>No</td><td>No</td></tr>
     <tr><td><code>fontSize</code>, <code>fontFamily</code>, <code>lineSpacing</code></td><td><code>tw_settings</code></td><td>No</td><td>No</td></tr>
     <tr><td><code>rpCollapsed</code>, <code>rpWidth</code>, <code>autosaveEnabled</code></td><td><code>tw_settings</code></td><td>No</td><td>No</td></tr>
+    <tr><td><code>tw_script_backup</code> (recovery slot: the previous stored script; written by <code>lsBackupScript()</code> from <code>doNewScript</code>, <code>startScript</code>, <code>loadFromData</code>, <code>loadSample</code>, Fountain/FDX import; read by <code>refreshHomeCards()</code> / <code>recoverFromBackup()</code>, which swaps it with the current script)</td><td><code>localStorage</code></td><td>No</td><td>No</td></tr>
     <tr><td><code>exportCredit</code> (credit line on PDF + rehearsal sides; Settings &rarr; Export; read in <code>buildPDFHTML</code> and <code>exportRehearsalSides</code>, never Fountain/FDX)</td><td><code>tw_settings</code></td><td>No</td><td>No</td></tr>
   </tbody>
 </table></div>
@@ -880,7 +881,7 @@ pushUndo() → autoSave() → render()</code></pre>
 </section>
 
 <hr>
-<p class="meta">Last updated: Session 22 &middot; v1.56 &middot; thescriptwriter.app</p>
+<p class="meta">Last updated: Session 23 &middot; v1.57 &middot; thescriptwriter.app</p>
 
 </main>
 </div>

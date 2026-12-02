@@ -51,7 +51,7 @@
     "@type": "Person",
     "name": "Yash Mahtani"
   },
-  "softwareVersion": "1.56"
+  "softwareVersion": "1.57"
 }
 </script>
 <script type="application/ld+json">
@@ -158,11 +158,12 @@ body{margin:0;font-family:var(--sans);background:var(--bg1);color:var(--tx1);ove
 .setup-card-icon{font-size:22px;color:var(--tx2);}
 .setup-card-label{font-size:13px;font-weight:500;color:var(--tx1);}
 .setup-card-sub{font-size:11px;color:var(--tx3);text-align:center;line-height:1.4;}
-#resume-card{display:none;width:100%;max-width:440px;}
-#resume-card .setup-card{width:100%;max-width:100%;flex-direction:row;gap:12px;padding:14px 20px;align-items:center;}
-#resume-card .setup-card-icon{font-size:16px;}
-#resume-card .setup-card-label{font-size:13px;}
-#resume-card .setup-card-sub{text-align:left;font-size:11px;}
+#resume-card,#recover-card{display:none;width:100%;max-width:440px;}
+#resume-card .setup-card,#recover-card .setup-card{width:100%;max-width:100%;flex-direction:row;gap:12px;padding:14px 20px;align-items:center;}
+#resume-card .setup-card-icon,#recover-card .setup-card-icon{font-size:16px;}
+#resume-card .setup-card-label,#recover-card .setup-card-label{font-size:13px;}
+#resume-card .setup-card-sub,#recover-card .setup-card-sub{text-align:left;font-size:11px;}
+#recover-card .setup-card{border-style:dashed;}
 .setup-divider{font-size:11px;color:var(--tx3);margin:8px 0 4px;text-transform:uppercase;letter-spacing:1px;}
 #new-title-wrap{display:none;flex-direction:column;align-items:center;gap:10px;}
 .setup-input{width:260px;font-family:var(--sans);font-size:13px;padding:8px 12px;border:1px solid var(--bd2);border-radius:var(--rm);background:var(--bg2);color:var(--tx1);outline:none;}
@@ -1178,6 +1179,12 @@ select.ie-dlg-char{cursor:pointer;padding:4px 8px;background:var(--bg2);border:1
             <div><div class="setup-card-label" id="resume-title">Resume</div><div class="setup-card-sub">Pick up where you left off</div></div>
           </div>
         </div>
+        <div id="recover-card">
+          <div class="setup-card" onclick="recoverFromBackup()">
+            <div class="setup-card-icon">↺</div>
+            <div><div class="setup-card-label" id="recover-title">Recover previous script</div><div class="setup-card-sub">Bring back the script that was replaced</div></div>
+          </div>
+        </div>
         <div id="setup-cards">
           <div class="setup-card" onclick="showNewTitleInput()">
             <div class="setup-card-icon">✦</div>
@@ -1243,7 +1250,7 @@ select.ie-dlg-char{cursor:pointer;padding:4px 8px;background:var(--bg2);border:1
             <span>·</span>
             <a href="docs/support.html">Support</a>
           </div>
-          <div class="setup-footer-meta">v1.56 · November 2026 · <!--email_off--><a href="mailto:thescriptwriterapp@gmail.com">Report a bug</a><!--/email_off--> · &copy; 2026 Yash Mahtani</div>
+          <div class="setup-footer-meta">v1.57 · December 2026 · <!--email_off--><a href="mailto:thescriptwriterapp@gmail.com">Report a bug</a><!--/email_off--> · &copy; 2026 Yash Mahtani</div>
         </div>
       </div>
       <div id="script-content"></div>
@@ -1436,7 +1443,7 @@ select.ie-dlg-char{cursor:pointer;padding:4px 8px;background:var(--bg2);border:1
         <!--email_off--><a href="mailto:thescriptwriterapp@gmail.com" style="display:inline-block;margin-top:8px;font-size:12px;color:var(--accent,#378ADD);text-decoration:none;font-family:var(--sans);">thescriptwriterapp@gmail.com</a><!--/email_off-->
       </div>
       <div class="setting-row" style="margin-top:12px;">
-        <div class="setting-desc" style="font-size:11px;color:var(--tx3);">The Scriptwriter v1.56 · November 2026</div>
+        <div class="setting-desc" style="font-size:11px;color:var(--tx3);">The Scriptwriter v1.57 · December 2026</div>
       </div>
     </div>
 
@@ -1608,6 +1615,61 @@ const LS_SCRIPT_KEY='tw_script';
 const LS_SETTINGS_KEY='tw_settings';
 function lsSaveScript(){try{localStorage.setItem(LS_SCRIPT_KEY,stateJSON());}catch(e){}}
 function lsClearScript(){try{localStorage.removeItem(LS_SCRIPT_KEY);}catch(e){}}
+/* ── Recovery slot ──
+   Before anything replaces the stored script (new script, open file,
+   import, sample), the old copy moves to tw_script_backup. The start
+   screen offers it back as "Recover previous script" until the next
+   replacement. This exists because on iOS the browser copy is the only
+   copy, and v1.52–v1.56 wiped it on a single tap of "New script" or the
+   title (the unsaved-changes guard was always satisfied by autosave). */
+const LS_BACKUP_KEY='tw_script_backup';
+/* "Content" means anything the user typed beyond a title: lines, characters,
+   act or scene names/descriptions/settings, notes, production notes or
+   copyright text. A script with only a title is not worth a recovery slot. */
+function scriptDataHasContent(d){
+  if(!d||!d.title)return false;
+  const txt=v=>typeof v==='string'&&v.trim().length>0;
+  if((d.characters||[]).length>0)return true;
+  if(txt(d.productionNotes)||txt(d.copyrightText)||(d.revisions||[]).length>0)return true;
+  return (d.acts||[]).some(a=>txt(a.name)||txt(a.description)||(a.notes||[]).length>0||(a.scenes||[]).some(s=>txt(s.name)||txt(s.description)||txt(s.setting)||(s.notes||[]).length>0||(s.lines||[]).length>0));
+}
+function scriptJSONHasContent(raw){try{return scriptDataHasContent(JSON.parse(raw));}catch(e){return false;}}
+/* Returns true when a backup was written, null when nothing needed backing up,
+   false when the write failed (storage quota). Frees the old slot first so the
+   peak usage never exceeds what was already stored. */
+function lsBackupScript(incoming){
+  let cur;
+  try{cur=localStorage.getItem(LS_SCRIPT_KEY);}catch(e){return null;}
+  if(!cur||!scriptJSONHasContent(cur))return null;
+  if(incoming&&incoming===cur)return null;
+  try{if(localStorage.getItem(LS_BACKUP_KEY)===cur)return true;}catch(e){}
+  try{localStorage.removeItem(LS_BACKUP_KEY);localStorage.setItem(LS_BACKUP_KEY,cur);return true;}
+  catch(e){console.warn('Backup failed:',e);return false;}
+}
+function lsLoadBackup(){try{return localStorage.getItem(LS_BACKUP_KEY);}catch(e){return null;}}
+function refreshHomeCards(){
+  try{
+    const saved=lsLoadScript();let showResume=false;
+    if(saved){try{const d=JSON.parse(saved);if(d.title){$('resume-title').textContent='Resume: '+d.title;showResume=true;}}catch(e){}}
+    $('resume-card').style.display=showResume?'block':'none';
+    const bak=lsLoadBackup();let showRecover=false;
+    if(bak&&bak!==saved&&scriptJSONHasContent(bak)){try{const d=JSON.parse(bak);$('recover-title').textContent='Recover previous script: '+d.title;showRecover=true;}catch(e){}}
+    $('recover-card').style.display=showRecover?'block':'none';
+  }catch(e){}
+}
+function recoverFromBackup(){
+  const bak=lsLoadBackup();if(!bak)return;
+  try{
+    const cur=lsLoadScript();
+    const keepCur=!!(cur&&cur!==bak&&scriptJSONHasContent(cur));
+    /* Swap, freeing the slot first so storage never holds more than it already did. */
+    localStorage.removeItem(LS_BACKUP_KEY);
+    localStorage.setItem(LS_SCRIPT_KEY,bak);
+    if(keepCur){try{localStorage.setItem(LS_BACKUP_KEY,cur);}catch(e){/* restore the pre-swap state rather than lose the current script */localStorage.setItem(LS_SCRIPT_KEY,cur);localStorage.setItem(LS_BACKUP_KEY,bak);alert('Not enough browser storage to swap the two scripts. Download a copy of the current script first, then try again.');return;}}
+  }catch(e){alert('Could not recover the previous script.');return;}
+  setFileHandle(null);
+  resumeFromLS();
+}
 function lsLoadScript(){try{return localStorage.getItem(LS_SCRIPT_KEY);}catch(e){return null;}}
 function lsSaveSettings(){try{
   const wrap=document.getElementById('right-panel-wrap');
@@ -1718,7 +1780,7 @@ async function writeToFileHandle(json){
   if(!fileHandle)return;
   try{const w=await fileHandle.createWritable();await w.write(json);await w.close();}catch(e){console.warn('File write failed:',e);setFileHandle(null);updateSaveIndicator();}
 }
-function autoSave(){if(S.title)lsSaveScript();lastSavedJSON=stateJSON();if(fileHandle&&autosaveEnabled)writeToFileHandle(lastSavedJSON);updateSaveIndicator();computeRevisionChanges();}
+function autoSave(){if(!S.title){updateSaveIndicator();return;}lsSaveScript();lastSavedJSON=stateJSON();if(fileHandle&&autosaveEnabled)writeToFileHandle(lastSavedJSON);updateSaveIndicator();computeRevisionChanges();}
 function updateProductionNotes(v){S.productionNotes=v;autoSave();}
 function updateCopyrightText(v){S.copyrightText=v;autoSave();}
 function defaultCopyrightText(){
@@ -2015,7 +2077,7 @@ function migrateCharacterToCharacters(){
 }
 function loadFromData(data){
   S.title=data.title||'Untitled';S.author=data.author||'';S.acts=data.acts||[];S.characters=(data.characters||[]).map(c=>({...c,archived:c.archived||false}));S.revisions=data.revisions||[];S.scenesLocked=data.scenesLocked||false;S.colorLabels=data.colorLabels||{};S.productionNotes=data.productionNotes||'';S.copyrightText=data.copyrightText||'';
-  migrateSettingLines();migrateCharacterToCharacters();recalcNoteIdCounter();resetEditorState();computeRevisionChanges();hasFilename=true;lastSavedJSON=stateJSON();lsSaveScript();showEditor(S.title);render();if(activeTab==='outline')renderOutline();
+  migrateSettingLines();migrateCharacterToCharacters();recalcNoteIdCounter();resetEditorState();computeRevisionChanges();hasFilename=true;lastSavedJSON=stateJSON();if(lsBackupScript(lastSavedJSON)===false)alert('Note: the previous script could not be kept as a backup (browser storage is full).');lsSaveScript();showEditor(S.title);render();if(activeTab==='outline')renderOutline();
 }
 function resumeFromLS(){
   const raw=lsLoadScript();if(!raw)return;
@@ -2082,15 +2144,27 @@ const SAMPLE_SCRIPT={
 function loadSample(){
   const data=JSON.parse(JSON.stringify(SAMPLE_SCRIPT));
   S.title=data.title;S.author=data.author;S.acts=data.acts;S.characters=data.characters;S.revisions=[];S.scenesLocked=false;S.colorLabels={};S.productionNotes='';S.copyrightText='';revisionChanges={};
-  migrateCharacterToCharacters();resetEditorState();hasFilename=false;lastSavedJSON='';lsSaveScript();showEditor(S.title);render();
+  migrateCharacterToCharacters();resetEditorState();hasFilename=false;setFileHandle(null);lastSavedJSON='';if(lsBackupScript(stateJSON())===false)alert('Note: the previous script could not be kept as a backup (browser storage is full).');lsSaveScript();showEditor(S.title);render();
 }
-function menuNew(){closeFDD();if(stateJSON()!==lastSavedJSON&&S.title){openModal(`<h3>Unsaved changes</h3><p>You have unsaved changes.</p><div class="mbtns"><button class="mb-c" onclick="closeModal();doNewScript()">Discard</button><button class="mb-ok" onclick="menuSave();closeModal();doNewScript()">Save first</button></div>`,null);}else doNewScript();}
-function goHome(){if(stateJSON()!==lastSavedJSON&&S.title){openModal(`<h3>Return to home?</h3><p>You have unsaved changes. Going back to the home page will close your current script.</p><div class="mbtns"><button class="mb-c" onclick="closeModal();doNewScript()">Discard &amp; go home</button><button class="mb-ok" onclick="menuSave();closeModal();doNewScript()">Save &amp; go home</button></div>`,null);}else doNewScript();}
-function doNewScript(){lsClearScript();S={title:'',author:'',acts:[],characters:[],revisions:[],scenesLocked:false,colorLabels:{},productionNotes:'',copyrightText:''};revisionChanges={};resetEditorState();hasFilename=false;lastSavedJSON='';setFileHandle(null);$('setup-screen').style.display='flex';$('setup-cards').style.display='flex';$('new-title-wrap').style.display='none';$('resume-card').style.display='none';$('script-content').style.display='none';$('script-content').innerHTML='';$('input-bar').style.display='none';$('right-panel-wrap').style.display='none';$('script-title-text').textContent='The Scriptwriter';$('ctx-crumb').textContent='';updateSaveIndicator();switchTab('edit');}
+function currentScriptHasContent(){return scriptDataHasContent(S);}
+function menuNew(){
+  closeFDD();
+  /* Name whatever is about to be replaced: the open script, or on the home screen the stored one. */
+  let name='';
+  if(currentScriptHasContent())name=S.title;
+  else if(!S.title){const stored=lsLoadScript();if(stored&&scriptJSONHasContent(stored)){try{name=JSON.parse(stored).title;}catch(e){}}}
+  if(!name){doNewScript();return;}
+  const dl=S.title?`<button class="mb-c" onclick="closeModal();menuDownloadCopy();doNewScript()">Download a copy, then start new</button>`:'';
+  openModal(`<h3>Start a new script?</h3><p><strong>${esc(name)}</strong> will be replaced on this device. The home screen can bring it back with <strong>Recover previous script</strong> until something else replaces it (a new script, an opened file, an import or the sample). ${S.title?'Download a copy to keep it for good.':'Resume it and download a copy to keep it for good.'}</p><div class="mbtns"><button class="mb-c" onclick="closeModal()">Cancel</button>${dl}<button class="mb-ok" onclick="closeModal();doNewScript()">Start new script</button></div>`,null);
+}
+/* Going home never deletes anything: the stored copy stays and the home screen offers Resume. */
+function goHome(){if(S.title)lsSaveScript();showHomeScreen();}
+function doNewScript(){if(lsBackupScript('')===false){alert('Your current script could not be backed up (browser storage is full). Download a copy first, then start a new script.');return;}lsClearScript();setFileHandle(null);showHomeScreen();}
+function showHomeScreen(){S={title:'',author:'',acts:[],characters:[],revisions:[],scenesLocked:false,colorLabels:{},productionNotes:'',copyrightText:''};revisionChanges={};resetEditorState();hasFilename=false;lastSavedJSON='';$('setup-screen').style.display='flex';$('setup-cards').style.display='flex';$('new-title-wrap').style.display='none';$('script-content').style.display='none';$('script-content').innerHTML='';$('input-bar').style.display='none';$('right-panel-wrap').style.display='none';$('script-title-text').textContent='The Scriptwriter';$('ctx-crumb').textContent='';updateSaveIndicator();switchTab('edit');refreshHomeCards();}
 function showNewTitleInput(){$('setup-cards').style.display='none';$('new-title-wrap').style.display='flex';setTimeout(()=>$('setup-input').focus(),50);}
 function hideNewTitleInput(){$('new-title-wrap').style.display='none';$('setup-cards').style.display='flex';}
 /* beforeunload guard removed — all changes auto-save to localStorage */
-function startScript(){const t=$('setup-input').value.trim();if(!t)return;const a=($('setup-author-input')||{}).value||'';S.title=t;S.author=a.trim();$('setup-input').value='';$('setup-author-input')&&($('setup-author-input').value='');showEditor(t);lsSaveScript();openActModal(true);if(window.showSaveFilePicker)setTimeout(showSaveNudge,800);}
+function startScript(){const t=$('setup-input').value.trim();if(!t)return;if(lsBackupScript('')===false){alert('The stored script could not be backed up (browser storage is full). Resume it and download a copy first.');return;}setFileHandle(null);const a=($('setup-author-input')||{}).value||'';S.title=t;S.author=a.trim();$('setup-input').value='';$('setup-author-input')&&($('setup-author-input').value='');showEditor(t);lsSaveScript();openActModal(true);if(window.showSaveFilePicker)setTimeout(showSaveNudge,800);}
 function showSaveNudge(){
   try{if(localStorage.getItem('tw_save_nudge_dismissed'))return;}catch(e){}
   const n=document.createElement('div');n.id='save-nudge';
@@ -4629,7 +4703,7 @@ function parseFountain(text){
   /* Load into app */
   S.title=title;S.author=author;S.acts=acts;S.characters=characters;S.revisions=[];S.scenesLocked=false;S.colorLabels={};S.productionNotes='';S.copyrightText='';
   revisionChanges={};
-  migrateCharacterToCharacters();resetEditorState();hasFilename=false;setFileHandle(null);lastSavedJSON='';lsSaveScript();
+  migrateCharacterToCharacters();resetEditorState();hasFilename=false;setFileHandle(null);lastSavedJSON='';if(lsBackupScript(stateJSON())===false)alert('Note: the previous script could not be kept as a backup (browser storage is full).');lsSaveScript();
   showEditor(title);render();
 }
 
@@ -4856,7 +4930,7 @@ function parseFDX(xmlText){
   /* Load into app */
   S.title=title;S.author=author;S.acts=acts;S.characters=characters;S.revisions=[];S.scenesLocked=false;S.colorLabels={};S.productionNotes='';S.copyrightText='';
   revisionChanges={};
-  migrateCharacterToCharacters();resetEditorState();hasFilename=false;setFileHandle(null);lastSavedJSON='';lsSaveScript();
+  migrateCharacterToCharacters();resetEditorState();hasFilename=false;setFileHandle(null);lastSavedJSON='';if(lsBackupScript(stateJSON())===false)alert('Note: the previous script could not be kept as a backup (browser storage is full).');lsSaveScript();
   showEditor(title);render();
 }
 
@@ -5828,8 +5902,9 @@ function jumpToBookmark(ai,si,li){
 updateInputMode();switchTab('edit');updateSaveIndicator();
 
 (function initFromLS(){
+  refreshHomeCards();
   const saved=lsLoadScript();
-  if(saved){try{const d=JSON.parse(saved);if(d.title){$('resume-title').textContent='Resume: '+d.title;$('resume-card').style.display='block';
+  if(saved){try{const d=JSON.parse(saved);if(d.title){
     /* Attempt to restore the linked disk file from IndexedDB so save
        targets it automatically once the user clicks Resume. */
     (async()=>{
@@ -5952,7 +6027,7 @@ async function openLaunchedFile(handleOrFile){
     else{
       /* default: try JSON (raw_script_*.json) */
       const data=JSON.parse(text);
-      if(isHandle&&'showSaveFilePicker' in window)setFileHandle(handleOrFile);
+      if(isHandle&&'showSaveFilePicker' in window)setFileHandle(handleOrFile);else setFileHandle(null);
       loadFromData(data);
     }
   }catch(err){console.warn('Failed to open launched file:',err);alert('Could not open file: '+(err&&err.message?err.message:err));}
@@ -6040,7 +6115,7 @@ async function handleProtocolPayload(payload){
       if(ext==='fountain'){parseFountain(text);}
       else if(ext==='fdx'){parseFDX(text);}
       else{
-        try{loadFromData(JSON.parse(text));}
+        try{const parsed=JSON.parse(text);setFileHandle(null);loadFromData(parsed);}
         catch(e){
           /* Fall back to content sniff */
           if(/^(title|author)\s*:/im.test(text))parseFountain(text);

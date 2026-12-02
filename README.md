@@ -63,6 +63,7 @@ You can start a new script, open a saved JSON file, import a Fountain or Final D
 - Auto-persistence in the browser plus a linked file on disk via the File System Access API, remembered across reloads
 - Plain JSON download for browsers without the File System Access API
 - Save indicator: gray (no file), blue (browser only), green (linked to disk)
+- Going home never deletes a script; starting a new one asks first, and the replaced script stays recoverable from the start screen
 - PDF export with title page, optional copyright and production-notes pages, character list, table of contents and formatted script pages
 - Rehearsal sides export per character
 - Fountain import and export, including entrance and exit cues
